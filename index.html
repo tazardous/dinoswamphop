@@ -170,7 +170,7 @@ const shuffle=arr=>{ for(let i=arr.length-1;i>0;i--){ const j=Math.floor(A.rnd()
 
 /* ---------- sound: everything made in the browser, no sound files ---------- */
 let ac=null,out=null,musG=null;
-function audio(){ if(ac) return ac; try{ ac=new (window.AudioContext||window.webkitAudioContext)(); out=ac.createGain(); out.gain.value=.5; out.connect(ac.destination); musG=ac.createGain(); musG.gain.value=.35; musG.connect(ac.destination); }catch(e){ ac=null; } return ac; }
+function audio(){ if(ac) return ac; try{ ac=new (window.AudioContext||window.webkitAudioContext)(); out=ac.createGain(); out.gain.value=.5; out.connect(ac.destination); musG=ac.createGain(); musG.gain.value=.5; musG.connect(ac.destination); }catch(e){ ac=null; } return ac; }
 function wake(){ const c=audio(); if(c&&c.state==='suspended') c.resume().catch(()=>{}); }
 function tone(f,d,type,v,when,f2,dest){ const c=ac; if(!c) return; const t=c.currentTime+(when||0); const o=c.createOscillator(), gn=c.createGain(); o.type=type||'sine'; o.frequency.setValueAtTime(f,t); if(f2) o.frequency.exponentialRampToValueAtTime(f2,t+d);
   gn.gain.setValueAtTime(0.0001,t); gn.gain.exponentialRampToValueAtTime(v||.3,t+.01); gn.gain.exponentialRampToValueAtTime(0.0001,t+d); o.connect(gn); gn.connect(dest||out); o.start(t); o.stop(t+d+.05); }
@@ -188,9 +188,10 @@ function sfx(name){ if(!soundOn||!audio()) return; switch(name){
 const MEL=[392,0,440,523,0,440,392,0,330,0,392,440,0,392,330,294, 392,0,440,523,0,587,523,0,440,0,392,330,0,294,262,0];
 const BAS=[131,0,196,0,165,0,196,0,110,0,165,0,147,0,196,0];
 let musStep=0,musNext=0;
-function musicTick(){ if(!ac||!musicOn||!G||G.phase==='over') return; const spb=60/112/2; if(musNext<ac.currentTime) musNext=ac.currentTime+.05;
+function musicTick(){ if(!ac||!musicOn||!G||G.phase==='over'||ac.state!=='running') return; const spb=60/112/2; if(musNext<ac.currentTime) musNext=ac.currentTime+.05;
   while(musNext<ac.currentTime+.3){ const when=musNext-ac.currentTime, m=MEL[musStep%32], b=BAS[musStep%16];
-    if(m) tone(m,spb*.9,'triangle',.12,when,null,musG); if(b) tone(b,spb*1.6,'sine',.22,when,null,musG); musStep++; musNext+=spb; } }
+    /* melody an octave up on a bright square wave and bass two octaves up on a triangle, so small phone speakers can play them */
+    if(m) tone(m*2,spb*.7,'square',.045,when,null,musG); if(b) tone(b*2,spb*1.5,'triangle',.16,when,null,musG); musStep++; musNext+=spb; } }
 setInterval(musicTick,100);
 function speak(txt){ if(!voiceOn) return; try{ const ss=window.speechSynthesis; if(!ss) return; ss.cancel(); const u=new SpeechSynthesisUtterance(txt); u.rate=.92; u.pitch=1.15; u.lang='en-US'; ss.speak(u); }catch(e){} }
 document.addEventListener('visibilitychange',()=>{ if(document.hidden){ if(ac) ac.suspend().catch(()=>{}); try{ speechSynthesis.cancel(); }catch(e){} } else wake(); });
