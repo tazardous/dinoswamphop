@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f4a3c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Dino Swamp Hop</title>
+<meta name="claude:search" content="A dice-and-math board game for kids where cartoon dinosaurs race across swamp stepping stones to a nest. Players roll dice, solve the addition or subtraction, and hop that many stones, with log bridges, gator mud slides, odd-or-even firefly pads and bonus questions. Roll-and-move race like a classic children's math board game.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Baloo+2:wght@500;700;800&display=swap">
+<style>
+/* One-screen board game. Slim top bar, then a 16:9 stage: the swamp path on the left, dice and turn panel on the right.
+   One committed look (bright swamp at dusk with fireflies), so no dark theme switch. */
+:root{
+  --swamp:#0f4a3c; --deep:#0a3329; --paper:#fff8e6; --ink:#16233a; --sun:#ffd23f; --lily:#7bd15a; --berry:#e2456b;
+  --display:"Luckiest Guy","Baloo 2","Trebuchet MS",system-ui,sans-serif;
+  --body:"Baloo 2","Trebuchet MS",system-ui,sans-serif;
+  color-scheme:light;
+}
+html{height:100%;box-sizing:border-box;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+body{height:100%;margin:0}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--swamp);color:var(--paper);font-family:var(--body);font-size:16px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:8px;
+  display:flex;flex-direction:column;gap:8px;overflow:hidden;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+button{font-family:var(--body);font-weight:800;font-size:1rem;color:var(--ink);background:var(--paper);border:0;border-radius:14px;padding:6px 14px;cursor:pointer;min-height:40px}
+button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+button:active{transform:translateY(2px)}
+button:disabled{opacity:.35;cursor:default;transform:none}
+#bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#bar h1{font-family:var(--display);font-weight:400;font-size:1.5rem;margin:0;color:var(--sun);letter-spacing:.03em;line-height:1}
+#status{font-weight:700;margin-right:auto}
+#stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+#cv{max-width:100%;max-height:100%;border-radius:18px;background:var(--deep);touch-action:none;box-shadow:0 0 0 4px var(--deep)}
+.over{position:fixed;inset:0;z-index:5;background:rgba(10,51,41,.94);display:flex;
+  padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));overflow:auto}
+.card{display:flex;flex-direction:column;gap:10px;align-items:center;text-align:center;max-width:640px;margin:auto}
+.card h2{font-family:var(--display);font-weight:400;font-size:clamp(1.9rem,7vw,3.2rem);line-height:1;margin:0;color:var(--sun);letter-spacing:.03em;text-wrap:balance}
+.card p{margin:0;font-size:1.1rem;line-height:1.35;text-wrap:pretty}
+.row{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
+.go{font-family:var(--display);font-weight:400;font-size:1.5rem;letter-spacing:.04em;background:var(--sun);padding:8px 30px;min-height:50px}
+.pick{background:var(--deep);color:var(--paper);box-shadow:inset 0 0 0 2px rgba(255,248,230,.25)}
+.pick.on{background:var(--paper);color:var(--ink)}
+#plist{display:flex;flex-direction:column;gap:6px;width:100%}
+.prow{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap}
+.prow .dino{padding:2px 8px;background:var(--deep);box-shadow:inset 0 0 0 2px rgba(255,248,230,.25)}
+.prow .dino canvas{width:60px;height:40px;display:block}
+.prow .nm{min-width:110px}
+.prow .lv{min-width:150px;display:flex;flex-direction:column;line-height:1.05}
+.prow small{font-weight:600;font-size:.78rem;opacity:.75}
+/* math card */
+#ask .card{max-width:720px}
+#askWho{font-weight:800;color:var(--lily);font-size:1.2rem}
+#dice{display:flex;align-items:center;gap:12px;justify-content:center;flex-wrap:wrap}
+.die{width:84px;height:84px;background:var(--paper);border-radius:16px;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:9px;box-shadow:0 5px 0 #c9b98f}
+.die i{width:18px;height:18px;border-radius:50%;background:var(--ink);place-self:center;display:grid;place-items:center;font-style:normal;font-size:.75rem;color:var(--paper);font-weight:800;line-height:1}
+.die.counting i{background:var(--berry);width:24px;height:24px;font-size:.95rem}
+.op{font-family:var(--display);font-size:3rem;color:var(--sun);line-height:1;min-width:40px}
+#askQ{font-family:var(--display);font-weight:400;font-size:clamp(2rem,8vw,3.6rem);color:var(--paper);letter-spacing:.04em}
+#askExtra{font-size:2.2rem;line-height:1.2;letter-spacing:.1em;max-width:600px}
+#askExtra .pairs{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+#askExtra .pair{display:flex;flex-direction:column;gap:6px;background:rgba(255,248,230,.08);border-radius:12px;padding:6px}
+#askExtra .pair b{width:22px;height:22px;border-radius:50%;background:var(--sun);display:block}
+#askExtra .pair.lone{box-shadow:inset 0 0 0 3px var(--berry)}
+#askA{gap:12px}
+#askA button{font-family:var(--display);font-weight:400;font-size:2.4rem;min-width:110px;min-height:84px;padding:6px 18px;display:flex;flex-direction:column;align-items:center;gap:4px;line-height:1}
+#askA button.word{font-size:1.9rem}
+#askA button .mini{display:flex;flex-wrap:wrap;gap:3px;justify-content:center;max-width:90px}
+#askA button .mini b{width:10px;height:10px;border-radius:50%;background:var(--berry)}
+#askA button.right{background:var(--lily)}
+#askMsg{min-height:1.6em;color:var(--sun);font-weight:800;font-size:1.2rem}
+#scores{display:flex;flex-direction:column;gap:6px;min-width:min(320px,100%)}
+#scores div{display:flex;justify-content:space-between;gap:16px;background:var(--deep);border-radius:12px;padding:6px 14px;font-weight:800;font-size:1.15rem}
+#scores div.top{background:var(--paper);color:var(--ink)}
+@media (max-height:480px){
+  body{gap:4px;padding-block:4px}
+  #bar h1{display:none} #bar button{min-height:30px;padding:2px 10px;font-size:.9rem}
+  .card{gap:5px} .card h2{font-size:1.5rem} .card>p.intro{display:none} .card p{font-size:.95rem}
+  .prow button{min-height:34px} .prow .dino canvas{height:30px;width:45px} .prow small{display:none}
+  .go{font-size:1.1rem;padding:6px 22px;min-height:36px} .pick{min-height:34px}
+  .die{width:62px;height:62px;padding:6px;border-radius:12px} .die i{width:13px;height:13px} .die.counting i{width:17px;height:17px;font-size:.7rem}
+  .op{font-size:2rem} #askQ{font-size:1.8rem} #askExtra{font-size:1.5rem}
+  #askA button{min-height:58px;font-size:1.7rem;min-width:84px} #askA button.word{font-size:1.4rem}
+}
+</style>
+</head>
+<body>
+<div id="bar">
+  <h1>Dino Swamp Hop</h1>
+  <span id="status"></span>
+  <button id="bSound" type="button">Sound: on</button>
+  <button id="bMusic" type="button">Music: on</button>
+  <button id="bVoice" type="button">Voice: on</button>
+  <button id="bHome" type="button">Home</button>
+</div>
+<div id="stage"><canvas id="cv" width="1920" height="1080" aria-label="The swamp path. Tap Roll, or press the space bar, to roll the dice."></canvas></div>
+
+<div class="over" id="title">
+  <div class="card">
+    <h2>Dino Swamp Hop</h2>
+    <p class="intro">Race your dinosaur across the swamp to the nest! Roll the dice, work out the answer, and hop that many stones.</p>
+    <div class="row" id="count"><strong>Players</strong></div>
+    <div id="plist"></div>
+    <div class="row"><button class="go" id="bStart" type="button">Start</button></div>
+  </div>
+</div>
+<div class="over" id="ask" hidden>
+  <div class="card">
+    <p id="askWho"></p>
+    <div id="dice"></div>
+    <div id="askExtra"></div>
+    <h2 id="askQ"></h2>
+    <div class="row" id="askA"></div>
+    <p id="askMsg" aria-live="polite"></p>
+  </div>
+</div>
+<div class="over" id="over" hidden>
+  <div class="card">
+    <h2 id="overH"></h2>
+    <p id="overP"></p>
+    <div id="scores"></div>
+    <div class="row">
+      <button class="go" id="bAgain" type="button">Play again</button>
+      <button id="bChange" type="button">Change players</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const cv=$('cv'); let g=cv.getContext('2d');
+const W=960,H=540,KEY='dsh-v1';
+
+/* ---------- the path: 41 stones from the start log (0) to the nest (40), snaking up the swamp ---------- */
+/* straight rows joined by half-circle turns, so the stones stay evenly spaced round the bends */
+const R=65, ROWY=[482,352,222,92];
+const PATH=[{l:[48,ROWY[0],640,ROWY[0]]},{a:[640,417,1]},{l:[640,ROWY[1],100,ROWY[1]]},{a:[100,287,-1]},{l:[100,ROWY[2],640,ROWY[2]]},{a:[640,157,1]},{l:[640,ROWY[3],290,ROWY[3]]}];
+const FINISH=40;
+const STONES=(()=>{ const segs=[]; let L=0; for(const s of PATH){ const d=s.l?Math.hypot(s.l[2]-s.l[0],s.l[3]-s.l[1]):Math.PI*R; segs.push(Object.assign({s0:L,d},s)); L+=d; }
+  const at=s=>{ const q=segs.find(q=>s<=q.s0+q.d+1e-6)||segs[segs.length-1], t=Math.min(1,(s-q.s0)/q.d);
+    if(q.l) return {x:q.l[0]+(q.l[2]-q.l[0])*t, y:q.l[1]+(q.l[3]-q.l[1])*t};
+    const [cx,cy,side]=q.a; return {x:cx+side*R*Math.sin(Math.PI*t), y:cy+R*Math.cos(Math.PI*t)}; };
+  const out=[]; for(let i=0;i<=FINISH;i++){ const p=at(i*L/FINISH); if(i>0&&i<FINISH){ p.x+=Math.sin(i*2.3)*3; p.y+=Math.cos(i*1.7)*4; } out.push(p); } return out; })();
+/* specials: log bridges jump ahead, gator mud slides go back, firefly pads ask odd or even, dragonfly pads ask a bonus question */
+const BRIDGE={5:16,13:31}, GATOR={19:2,28:15,37:30}, FIRE=[8,21,35], DRAGON=[3,24,32];
+const kindOf=i=>i===0?'start':i===FINISH?'nest':BRIDGE[i]!=null?'bridge':GATOR[i]!=null?'gator':FIRE.includes(i)?'fire':DRAGON.includes(i)?'dragon':'plain';
+
+const LEVELS={
+  little:{label:'Little',sub:'Add two dice, 1 to 3 dots'},
+  kid:{label:'Kid',sub:'Add or take away, two dice'},
+  big:{label:'Big Kid',sub:'Three dice: add, then take away'}};
+const DINOS={rex:{c:'#3fbf5f',n:'Green T. rex'},trike:{c:'#ff8a2a',n:'Orange Triceratops'},stego:{c:'#9a62e8',n:'Purple Stegosaurus'},longneck:{c:'#3aa6f0',n:'Blue Long-neck'}};
+const NAMES=['Kellan','Diana','Dad','Mom','Grandpa','Grandma','Friend'];
+let setup={n:2,players:[{name:'Kellan',dino:'rex',level:'little'},{name:'Diana',dino:'trike',level:'little'},{name:'Grandpa',dino:'stego',level:'big'},{name:'Grandma',dino:'longneck',level:'big'}]};
+let soundOn=true, voiceOn=true, musicOn=true;
+function persist(){ try{ localStorage.setItem(KEY,JSON.stringify({setup,soundOn,voiceOn,musicOn})); }catch(e){} }
+try{ const d=JSON.parse(localStorage.getItem(KEY)||'null'); if(d&&d.setup&&d.setup.players&&d.setup.players.length===4&&d.setup.players.every(p=>LEVELS[p.level]&&DINOS[p.dino])){ setup=d.setup; soundOn=d.soundOn!==false; voiceOn=d.voiceOn!==false; musicOn=d.musicOn!==false; } }catch(e){}
+
+const A={auto:true, rnd:Math.random};
+const ri=(a,b)=>a+Math.floor(A.rnd()*(b-a+1));
+const pickOne=arr=>arr[Math.floor(A.rnd()*arr.length)];
+const shuffle=arr=>{ for(let i=arr.length-1;i>0;i--){ const j=Math.floor(A.rnd()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]]; } return arr; };
+
+/* ---------- sound: everything made in the browser, no sound files ---------- */
+let ac=null,out=null,musG=null;
+function audio(){ if(ac) return ac; try{ ac=new (window.AudioContext||window.webkitAudioContext)(); out=ac.createGain(); out.gain.value=.5; out.connect(ac.destination); musG=ac.createGain(); musG.gain.value=.35; musG.connect(ac.destination); }catch(e){ ac=null; } return ac; }
+function wake(){ const c=audio(); if(c&&c.state==='suspended') c.resume().catch(()=>{}); }
+function tone(f,d,type,v,when,f2,dest){ const c=ac; if(!c) return; const t=c.currentTime+(when||0); const o=c.createOscillator(), gn=c.createGain(); o.type=type||'sine'; o.frequency.setValueAtTime(f,t); if(f2) o.frequency.exponentialRampToValueAtTime(f2,t+d);
+  gn.gain.setValueAtTime(0.0001,t); gn.gain.exponentialRampToValueAtTime(v||.3,t+.01); gn.gain.exponentialRampToValueAtTime(0.0001,t+d); o.connect(gn); gn.connect(dest||out); o.start(t); o.stop(t+d+.05); }
+function sfx(name){ if(!soundOn||!audio()) return; switch(name){
+  case 'rattle': for(let i=0;i<7;i++) tone(500+Math.random()*700,.05,'square',.08,i*.11); break;
+  case 'hop': tone(320,.16,'sine',.35,0,720); break;
+  case 'right': [523,659,784,1047].forEach((f,i)=>tone(f,.16,'triangle',.3,i*.09)); break;
+  case 'wrong': tone(300,.18,'sine',.25,0,240); tone(240,.25,'sine',.22,.18,200); break;
+  case 'log': [392,440,494,523,587,659].forEach((f,i)=>tone(f,.12,'triangle',.25,i*.08)); break;
+  case 'gator': tone(110,.25,'sawtooth',.25,0,70); tone(90,.3,'square',.15,.25,60); [600,500,420,350,290].forEach((f,i)=>tone(f,.12,'sine',.2,.5+i*.09)); break;
+  case 'spark': [1319,1568,1760,2093].forEach((f,i)=>tone(f,.12,'sine',.18,i*.07)); break;
+  case 'splash': tone(900,.25,'sine',.15,0,150); break;
+  case 'win': [523,659,784,1047,784,1047,1319].forEach((f,i)=>tone(f,.22,'triangle',.3,i*.13)); break; } }
+/* a gentle bouncy swamp tune: plucky bass and a pentatonic melody, scheduled a little ahead */
+const MEL=[392,0,440,523,0,440,392,0,330,0,392,440,0,392,330,294, 392,0,440,523,0,587,523,0,440,0,392,330,0,294,262,0];
+const BAS=[131,0,196,0,165,0,196,0,110,0,165,0,147,0,196,0];
+let musStep=0,musNext=0;
+function musicTick(){ if(!ac||!musicOn||!G||G.phase==='over') return; const spb=60/112/2; if(musNext<ac.currentTime) musNext=ac.currentTime+.05;
+  while(musNext<ac.currentTime+.3){ const when=musNext-ac.currentTime, m=MEL[musStep%32], b=BAS[musStep%16];
+    if(m) tone(m,spb*.9,'triangle',.12,when,null,musG); if(b) tone(b,spb*1.6,'sine',.22,when,null,musG); musStep++; musNext+=spb; } }
+setInterval(musicTick,100);
+function speak(txt){ if(!voiceOn) return; try{ const ss=window.speechSynthesis; if(!ss) return; ss.cancel(); const u=new SpeechSynthesisUtterance(txt); u.rate=.92; u.pitch=1.15; u.lang='en-US'; ss.speak(u); }catch(e){} }
+document.addEventListener('visibilitychange',()=>{ if(document.hidden){ if(ac) ac.suspend().catch(()=>{}); try{ speechSynthesis.cancel(); }catch(e){} } else wake(); });
+
+/* ---------- questions ---------- */
+function near(ans,n,lo){ const s=new Set([ans]); let k=1; while(s.size<n){ const c=ans+(A.rnd()<.5?-1:1)*ri(1,k+1); if(c>=lo&&c!==ans) s.add(c); k++; } return shuffle([...s]); }
+const CRITTERS=[['🐸','frogs'],['🐞','ladybugs'],['🦆','ducks'],['🐢','turtles'],['🐟','fish'],['🥚','eggs']];
+function mathQuestion(P){ const lv=P.level; let dice,op,ans,text,say,hint;
+  if(lv==='little'){ const a=ri(1,3),b=ri(1,3); dice=[a,b]; op=['+']; ans=a+b; text=`${a} + ${b} = ?`; say=`${a} plus ${b}. How many dots in all?`; hint='Count every dot, one at a time.'; }
+  else if(lv==='kid'){ let a=ri(1,6),b=ri(1,6); let o=A.rnd()<.5?'+':'−'; if(o==='−'&&a===b) o='+'; if(o==='−'&&a<b) [a,b]=[b,a]; dice=[a,b]; op=[o]; ans=o==='+'?a+b:a-b;
+    text=`${a} ${o} ${b} = ?`; say=o==='+'?`${a} plus ${b}`:`${a} take away ${b}`; hint=o==='+'?`Start at ${a} and count on ${b} more.`:`Start at ${a} and count back ${b}.`; }
+  else { const a=ri(1,6),b=ri(1,6),c=ri(1,Math.min(6,a+b-1)); dice=[a,b,c]; op=['+','−']; ans=a+b-c; text=`${a} + ${b} − ${c} = ?`; say=`${a} plus ${b}, take away ${c}`; hint=`First ${a} + ${b} = ${a+b}. Then take away ${c}.`; }
+  return {kind:'math',dice,op,text,say,hint,ans,opts:near(ans,3,lv==='little'?2:0).map(v=>({label:String(v),v,ok:v===ans,dots:lv==='little'?v:0})),counting:lv==='little'}; }
+function oddEvenQuestion(P){ const n=P.level==='little'?ri(1,6):P.level==='kid'?ri(2,20):ri(11,99); const even=n%2===0;
+  return {kind:'oddeven',text:`Is ${n} odd or even?`,say:`The firefly die rolled ${n}. Is ${n} odd, or even?`,n,ans:even?'even':'odd',
+    hint:n<=20?'Make pairs. If every dot has a buddy, it is even. If one is left over, it is odd.':'Look at the last digit. 0, 2, 4, 6 and 8 are even.',
+    opts:[{label:'Odd',v:'odd',ok:!even,word:1},{label:'Even',v:'even',ok:even,word:1}],pairs:n<=20}; }
+function bonusQuestion(P){ const lv=P.level; let q;
+  if(lv==='little'){ const t=ri(0,2);
+    if(t===0){ const [e,nm]=pickOne(CRITTERS), n=ri(1,6); q={text:`How many ${nm}?`,say:`How many ${nm} can you count?`,extra:e.repeat(n),ans:n,hint:'Touch each one and count out loud.',lo:1}; }
+    else if(t===1){ const a=ri(1,9); let b=ri(1,9); while(b===a) b=ri(1,9); q={text:`Which is bigger, ${a} or ${b}?`,say:`Which number is bigger, ${a} or ${b}?`,ans:Math.max(a,b),hint:'The bigger number comes later when you count.',fixed:[a,b]}; }
+    else { const a=ri(1,8); q={text:`What comes after ${a}?`,say:`What number comes after ${a}?`,ans:a+1,hint:`Count up: ${a}, ...`,lo:1}; } }
+  else if(lv==='kid'){ const t=ri(0,4);
+    if(t===0){ const a=ri(5,12),b=ri(2,8); q={text:`${a} + ${b} = ?`,say:`What is ${a} plus ${b}?`,ans:a+b,hint:`Start at ${a} and count on ${b}.`}; }
+    else if(t===1){ const a=ri(10,19),b=ri(2,9); q={text:`${a} − ${b} = ?`,say:`What is ${a} take away ${b}?`,ans:a-b,hint:`Start at ${a} and count back ${b}.`}; }
+    else if(t===2){ const a=ri(11,79); q={text:`10 more than ${a}?`,say:`What is 10 more than ${a}?`,ans:a+10,hint:'Only the tens digit goes up by one.'}; }
+    else if(t===3){ const n=ri(2,4); q={text:`How many legs on ${n} frogs?`,say:`A frog has 4 legs. How many legs on ${n} frogs?`,extra:'🐸'.repeat(n),ans:n*4,hint:'Count by fours: 4, 8, 12...'}; }
+    else { const a=ri(19,89); const b=a-(a%10)+9; q={text:`What comes after ${b}?`,say:`What number comes after ${b}?`,ans:b+1,hint:'After 9 in the ones place, the tens go up.'}; } }
+  else { const t=ri(0,4);
+    if(t===0){ const a=ri(2,9),b=ri(2,9); q={text:`${a} × ${b} = ?`,say:`What is ${a} times ${b}?`,ans:a*b,hint:`${a} groups of ${b}.`}; }
+    else if(t===1){ const a=ri(15,59),b=ri(12,39); q={text:`${a} + ${b} = ?`,say:`What is ${a} plus ${b}?`,ans:a+b,hint:'Add the tens, then add the ones.'}; }
+    else if(t===2){ const b=ri(11,89); q={text:`100 − ${b} = ?`,say:`What is 100 take away ${b}?`,ans:100-b,hint:'How far from this number up to 100?'}; }
+    else if(t===3){ const a=ri(3,25)*2; q={text:`Half of ${a}?`,say:`What is half of ${a}?`,ans:a/2,hint:'Split it into two equal groups.'}; }
+    else { const b=ri(3,9),s=ri(b+3,20); q={text:`? + ${b} = ${s}`,say:`What number plus ${b} makes ${s}?`,ans:s-b,hint:`Count up from ${b} to ${s}.`}; } }
+  const opts=(q.fixed||near(q.ans,3,q.lo||0)).map(v=>({label:String(v),v,ok:v===q.ans}));
+  return Object.assign({kind:'bonus'},q,{opts}); }
+
+/* ---------- game state ---------- */
+let G=null, quiz=null;
+function newGame(){ G={players:setup.players.slice(0,setup.n).map(p=>({name:p.name,dino:p.dino,level:p.level,pos:0,disp:{x:STONES[0].x,y:STONES[0].y},hopsTotal:0,right:0})),
+  cur:0,phase:'ready',t:0,dice:[],shown:[1,1],op:[],hopLeft:0,anim:null,fx:[],winner:null,said:false,banner:null};
+  quiz=null; ['title','over','ask'].forEach(id=>$(id).hidden=true); wake(); turnStart(); }
+function curP(){ return G.players[G.cur]; }
+function turnStart(){ G.phase='ready'; G.t=0; const P=curP(); G.banner=`${P.name}'s turn!`; speak(`${P.name}'s turn. Tap roll!`); renderBar(); }
+function roll(){ if(!G||G.phase!=='ready') return false; wake(); G.phase='rolling'; G.t=0; G.q=mathQuestion(curP()); G.dice=G.q.dice; G.op=G.q.op; sfx('rattle'); return true; }
+function openQuiz(q){ quiz=q; q.tries=0; q.solved=false; q.closeAt=0; const P=curP();
+  $('askWho').textContent=(q.kind==='math'?`${P.name}, how many hops?`:q.kind==='oddeven'?`${P.name} landed on a firefly pad!`:`${P.name} landed on a dragonfly pad!`);
+  const dz=$('dice'); dz.innerHTML='';
+  if(q.kind==='math'){ q.dice.forEach((v,i)=>{ if(i>0){ const s=document.createElement('span'); s.className='op'; s.textContent=q.op[i-1]; dz.appendChild(s); } dz.appendChild(dieEl(v)); }); }
+  const ex=$('askExtra'); ex.innerHTML='';
+  if(q.kind==='oddeven'&&q.pairs){ const w=document.createElement('div'); w.className='pairs'; for(let i=0;i<q.n;i+=2){ const p=document.createElement('div'); p.className='pair'+(i+1>=q.n?' lone':''); p.innerHTML='<b></b>'+(i+1<q.n?'<b></b>':''); w.appendChild(p); } ex.appendChild(w); }
+  else if(q.extra) ex.textContent=q.extra;
+  $('askQ').textContent=q.text;
+  const az=$('askA'); az.innerHTML=''; q.opts.forEach((o,i)=>{ const b=document.createElement('button'); b.type='button'; if(o.word) b.className='word';
+    b.innerHTML=`<span>${o.label}</span>`+(o.dots?`<span class="mini">${'<b></b>'.repeat(o.dots)}</span>`:''); b.onclick=()=>answer(i); az.appendChild(b); });
+  $('askMsg').textContent=''; $('ask').hidden=false; speak(q.say+(q.kind==='math'?'':'')); }
+function dieEl(v){ const d=document.createElement('div'); d.className='die'; const spots={1:[5],2:[1,9],3:[1,5,9],4:[1,3,7,9],5:[1,3,5,7,9],6:[1,3,4,6,7,9]}[v];
+  for(let c=1;c<=9;c++){ const i=document.createElement('i'); if(!spots.includes(c)) i.style.visibility='hidden'; else i.dataset.spot=1; d.appendChild(i); } return d; }
+function answer(i){ const q=quiz; if(!q||q.solved||!G) return null; const o=q.opts[i]; if(!o) return null; const btns=$('askA').children;
+  if(o.ok){ q.solved=true; q.closeAt=G.t+1.1; if(btns[i]) btns[i].classList.add('right'); [...btns].forEach(b=>b.disabled=true); if(btns[i]) btns[i].disabled=false; sfx('right');
+    const P=curP(); if(q.tries===0) P.right++;
+    let msg; if(q.kind==='math') msg=q.ans===0?`Yes, ${q.ans}! Your dino stays put.`:`Yes, ${q.ans}! Hop ${q.ans}!`; else if(q.kind==='oddeven') msg=q.ans==='even'?`Yes, even! The fireflies light the way. Hop 2!`:`Yes, odd! Hop 1!`; else msg=`Yes, ${q.ans}! The dragonfly gives you a hop!`;
+    $('askMsg').textContent=msg; speak(msg); return true; }
+  q.tries++; if(btns[i]) btns[i].disabled=true; sfx('wrong');
+  if(q.kind==='math'&&q.counting){ let n=1; document.querySelectorAll('#dice .die').forEach(d=>{ d.classList.add('counting'); d.querySelectorAll('i[data-spot]').forEach(s=>{ s.textContent=n++; }); }); }
+  $('askMsg').textContent='Try again! '+q.hint; speak('Try again. '+q.hint); return false; }
+function closeQuiz(){ $('ask').hidden=true; const q=quiz; quiz=null; return q; }
+
+function startHops(n,chain){ G.hopLeft=n; G.chain=chain; G.phase=n>0?'hop':'land'; G.t=0; G.anim=null; }
+function slide(to,type){ const P=curP(); G.anim={type,from:P.pos,to,t:0,dur:type==='gator'?1.4:1.1}; G.phase='slide'; }
+function land(){ const P=curP(), k=kindOf(P.pos);
+  if(P.pos>=FINISH){ win(); return; }
+  if(!G.chain){ G.phase='after'; G.t=0; return; }
+  if(k==='bridge'){ G.banner='A log bridge! Zoom ahead!'; speak('A log bridge! Zoom ahead!'); sfx('log'); slide(BRIDGE[P.pos],'bridge'); return; }
+  if(k==='gator'){ G.banner='Oh no, a sleepy gator! Slide down the mud!'; speak('Oh no! A sleepy gator yawns. Slide down the mud slide!'); sfx('gator'); slide(GATOR[P.pos],'gator'); return; }
+  if(k==='fire'){ sfx('spark'); G.phase='quiz'; openQuiz(oddEvenQuestion(P)); return; }
+  if(k==='dragon'){ sfx('spark'); G.phase='quiz'; openQuiz(bonusQuestion(P)); return; }
+  G.phase='after'; G.t=0; }
+function win(){ const P=curP(); P.pos=FINISH; G.winner=G.cur; G.phase='won'; G.t=0; G.banner=`${P.name} wins!`; sfx('win'); speak(`${P.name} made it to the nest! ${P.name} wins!`);
+  for(let i=0;i<40;i++) G.fx.push({x:STONES[FINISH].x,y:STONES[FINISH].y,vx:(A.rnd()-.5)*300,vy:-A.rnd()*300-60,life:1.6,c:['#ffd23f','#e2456b','#7bd15a','#3aa6f0'][i%4]}); }
+function showOver(){ G.phase='over'; const P=G.players[G.winner]; $('overH').textContent=`${P.name} wins!`;
+  $('overP').textContent=`${P.name}'s ${DINOS[P.dino].n.replace(/^\w+ /,'')} hopped all the way to the nest. Every ⭐ is an answer you got right on the first try.`;
+  const sc=$('scores'); sc.innerHTML=''; [...G.players].sort((a,b)=>b.pos-a.pos).forEach((p,i)=>{ const d=document.createElement('div'); if(i===0) d.className='top'; d.innerHTML=`<span>${p.name}</span><span>${p.pos>=FINISH?'Nest!':'Stone '+p.pos} · ⭐ ${p.right}</span>`; sc.appendChild(d); });
+  $('over').hidden=false; }
+
+function update(dt){ if(!G) return; G.t+=dt;
+  G.fx=G.fx.filter(f=>(f.life-=dt)>0); G.fx.forEach(f=>{ f.x+=f.vx*dt; f.y+=f.vy*dt; f.vy+=420*dt; });
+  const P=curP();
+  switch(G.phase){
+    case 'rolling': if(Math.floor(G.t/.08)!==Math.floor((G.t-dt)/.08)) G.shown=G.dice.map(()=>ri(1,6)); if(G.t>=.9){ G.shown=G.dice.slice(); G.phase='ask'; openQuiz(G.q); } break;
+    case 'ask': case 'quiz': if(quiz&&quiz.solved&&G.t>=quiz.closeAt){ const q=closeQuiz(); G.banner=null;
+        if(q.kind==='math') startHops(q.ans,true); else if(q.kind==='oddeven') startHops(q.ans==='even'?2:1,false); else startHops(1,false); } break;
+    case 'hop': { if(!G.anim){ G.anim={type:'hop',from:P.pos,to:P.pos+1,t:0,dur:.42}; sfx('hop'); }
+      G.anim.t+=dt; if(G.anim.t>=G.anim.dur){ P.pos=G.anim.to; P.hopsTotal++; G.hopLeft--; G.anim=null; speak(String(P.pos));
+        if(P.pos>=FINISH){ win(); break; } if(G.hopLeft<=0){ G.phase='land'; G.t=0; } } break; }
+    case 'land': if(G.t>=.25) land(); break;
+    case 'slide': G.anim.t+=dt; if(G.anim.t>=G.anim.dur){ P.pos=G.anim.to; G.anim=null; G.banner=null; sfx('splash'); G.phase='after'; G.t=0; } break;
+    case 'after': if(G.t>=.7){ G.cur=(G.cur+1)%G.players.length; turnStart(); } break;
+    case 'won': if(G.t>=2.6) showOver(); break; }
+  G.players.forEach((p,i)=>{ let x=STONES[p.pos].x, y=STONES[p.pos].y, lift=0;
+    if(i===G.cur&&G.anim){ const a=G.anim, u=Math.min(1,a.t/a.dur), s0=STONES[a.from], s1=STONES[a.to];
+      if(a.type==='hop'){ x=s0.x+(s1.x-s0.x)*u; y=s0.y+(s1.y-s0.y)*u; lift=Math.sin(u*Math.PI)*34; }
+      else { const e=u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2; x=s0.x+(s1.x-s0.x)*e; y=s0.y+(s1.y-s0.y)*e; lift=a.type==='bridge'?Math.sin(u*Math.PI)*16:0; } }
+    p.disp={x,y,lift}; }); }
+
+/* ---------- drawing ---------- */
+const ROLLBTN={x:744,y:410,w:196,h:96};
+function drawDino(c,x,y,s,kind,face,bob){ const col=DINOS[kind].c; c.save(); c.translate(x,y-(bob||0)); c.scale(s*(face||1),s);
+  const dark='rgba(0,0,0,.25)';
+  // tail
+  c.fillStyle=col; c.beginPath(); c.moveTo(-14,-14); c.quadraticCurveTo(-34,-14,-40,-4); c.quadraticCurveTo(-26,-6,-12,-4); c.closePath(); c.fill();
+  // legs
+  c.fillStyle=col; c.fillRect(-10,-6,7,10); c.fillRect(6,-6,7,10); c.fillStyle=dark; c.fillRect(-10,2,7,2); c.fillRect(6,2,7,2);
+  // plates for stego (behind body)
+  if(kind==='stego'){ c.fillStyle='#ffd23f'; for(let i=0;i<4;i++){ const px=-12+i*8; c.beginPath(); c.moveTo(px-5,-22); c.lineTo(px,-34+Math.abs(i-1.5)*3); c.lineTo(px+5,-22); c.closePath(); c.fill(); } }
+  // body
+  c.fillStyle=col; c.beginPath(); c.ellipse(0,-14,18,12,0,0,Math.PI*2); c.fill();
+  c.fillStyle='rgba(255,255,255,.35)'; c.beginPath(); c.ellipse(2,-9,11,5,0,0,Math.PI*2); c.fill();
+  // neck + head
+  let hx=18,hy=-24;
+  if(kind==='longneck'){ c.fillStyle=col; c.beginPath(); c.moveTo(8,-20); c.quadraticCurveTo(18,-30,20,-46); c.lineTo(28,-46); c.quadraticCurveTo(26,-26,16,-12); c.closePath(); c.fill(); hx=26; hy=-48; }
+  if(kind==='rex'){ hx=20; hy=-28; c.fillStyle=col; c.fillRect(10,-30,8,12); c.fillRect(14,-16,6,3); }
+  if(kind==='trike'){ c.fillStyle='#ffd8a8'; c.beginPath(); c.ellipse(14,-24,11,13,-.3,0,Math.PI*2); c.fill(); hx=22; hy=-20; }
+  c.fillStyle=col; c.beginPath(); c.ellipse(hx,hy,kind==='rex'?13:10,kind==='rex'?9:8,0,0,Math.PI*2); c.fill();
+  if(kind==='trike'){ c.fillStyle='#fff8e6'; c.beginPath(); c.moveTo(hx+2,hy-6); c.lineTo(hx+12,hy-16); c.lineTo(hx+6,hy-5); c.fill(); c.beginPath(); c.moveTo(hx+8,hy); c.lineTo(hx+16,hy-4); c.lineTo(hx+9,hy+3); c.fill(); }
+  if(kind==='rex'){ c.strokeStyle='#16233a'; c.lineWidth=1.5; c.beginPath(); c.moveTo(hx+2,hy+4); c.quadraticCurveTo(hx+8,hy+7,hx+12,hy+3); c.stroke(); }
+  // eye
+  c.fillStyle='#fff'; c.beginPath(); c.arc(hx+3,hy-3,3.6,0,Math.PI*2); c.fill(); c.fillStyle='#16233a'; c.beginPath(); c.arc(hx+4,hy-3,1.9,0,Math.PI*2); c.fill();
+  c.fillStyle='rgba(226,69,107,.5)'; c.beginPath(); c.arc(hx+1,hy+3,2.4,0,Math.PI*2); c.fill();
+  c.restore(); }
+function wavyPath(c,a,b,amp,n){ c.beginPath(); c.moveTo(a.x,a.y); for(let i=1;i<=n;i++){ const u=i/n, x=a.x+(b.x-a.x)*u, y=a.y+(b.y-a.y)*u, nx=-(b.y-a.y), ny=b.x-a.x, L=Math.hypot(nx,ny)||1; const w=Math.sin(u*Math.PI*3)*amp*Math.sin(u*Math.PI); c.lineTo(x+nx/L*w,y+ny/L*w); } }
+let bgCache=null;
+function drawBackground(){ if(bgCache) return bgCache; const off=document.createElement('canvas'); off.width=1920; off.height=1080; const c=off.getContext('2d'); c.setTransform(2,0,0,2,0,0);
+  const gr=c.createLinearGradient(0,0,0,H); gr.addColorStop(0,'#1f6b55'); gr.addColorStop(1,'#11493b'); c.fillStyle=gr; c.fillRect(0,0,W,H);
+  let seed=7; const r=()=>{ seed=(seed*16807)%2147483647; return seed/2147483647; };
+  // water ripples
+  c.strokeStyle='rgba(255,255,255,.07)'; c.lineWidth=2; for(let i=0;i<60;i++){ const x=r()*720,y=r()*540,w=20+r()*40; c.beginPath(); c.ellipse(x,y,w,w*.25,0,0,Math.PI*2); c.stroke(); }
+  // lily pads
+  for(let i=0;i<34;i++){ const x=r()*720,y=40+r()*500,s=8+r()*14; if(STONES.some(p=>Math.hypot(p.x-x,p.y-y)<s+30)) continue; c.fillStyle=r()<.5?'#5fae47':'#4c9a3d'; c.beginPath(); c.moveTo(x,y); c.arc(x,y,s,.3,Math.PI*2-.1); c.closePath(); c.fill();
+    if(r()<.3){ c.fillStyle='#ff9ec0'; c.beginPath(); c.arc(x+s*.3,y-s*.2,s*.32,0,Math.PI*2); c.fill(); } }
+  // reeds along the edges
+  for(let i=0;i<26;i++){ const x=i<13?4+r()*22:700+r()*16, y=40+r()*480; c.strokeStyle='#2e7d3a'; c.lineWidth=3; c.beginPath(); c.moveTo(x,y+30); c.quadraticCurveTo(x+4,y+10,x+2,y-10); c.stroke(); if(r()<.6){ c.fillStyle='#7a4a2a'; c.fillRect(x-1,y-14,6,14); } }
+  // side panel
+  c.fillStyle='#0a3329'; c.fillRect(724,0,236,540); c.fillStyle='rgba(255,255,255,.06)'; c.fillRect(724,0,3,540);
+  bgCache=off; return off; }
+function stoneColor(k){ return {plain:'#b9ab92',bridge:'#c48a4a',gator:'#7d8b5a',fire:'#ffd23f',dragon:'#9ad7ff',start:'#c48a4a',nest:'#c48a4a'}[k]; }
+function draw(){ g.setTransform(1,0,0,1,0,0); g.drawImage(drawBackground(),0,0); g.setTransform(2,0,0,2,0,0);
+  const now=performance.now()/1000;
+  // log bridges and gator mud slides under the stones
+  for(const f in BRIDGE){ const a=STONES[f], b=STONES[BRIDGE[f]]; const ang=Math.atan2(b.y-a.y,b.x-a.x), L=Math.hypot(b.x-a.x,b.y-a.y);
+    g.save(); g.translate(a.x,a.y); g.rotate(ang); g.fillStyle='#8a5a2f'; g.fillRect(0,-11,L,22); g.fillStyle='#6d4422'; for(let x=14;x<L-10;x+=22) g.fillRect(x,-11,3,22); g.fillStyle='#b07a44'; g.fillRect(0,-11,L,4); g.restore(); }
+  for(const f in GATOR){ const a=STONES[f], b=STONES[GATOR[f]]; g.strokeStyle='#6b4a2b'; g.lineWidth=16; g.lineCap='round'; wavyPath(g,a,b,10,24); g.stroke(); g.strokeStyle='#8a6440'; g.lineWidth=6; wavyPath(g,a,b,10,24); g.stroke();
+    // gator head peeking out beside the slide top
+    const gx=a.x+26, gy=a.y-22; g.fillStyle='#3d8a3a'; g.beginPath(); g.ellipse(gx,gy,22,8,0,0,Math.PI*2); g.fill(); g.fillStyle='#2f6e2d'; g.beginPath(); g.ellipse(gx-10,gy-6,6,5,0,0,Math.PI*2); g.ellipse(gx+2,gy-6,6,5,0,0,Math.PI*2); g.fill();
+    g.fillStyle='#fff'; g.beginPath(); g.arc(gx-10,gy-7,2.6,0,Math.PI*2); g.arc(gx+2,gy-7,2.6,0,Math.PI*2); g.fill(); g.fillStyle='#16233a'; g.fillRect(gx-11,gy-8+Math.sin(now*2)*.6,2,1.4); g.fillRect(gx+1,gy-8,2,1.4);
+    g.fillStyle='#fff'; for(let i=0;i<4;i++){ g.beginPath(); g.moveTo(gx+4+i*4,gy+2); g.lineTo(gx+6+i*4,gy+6); g.lineTo(gx+8+i*4,gy+2); g.fill(); } }
+  // path stones
+  STONES.forEach((s,i)=>{ const k=kindOf(i); if(k==='nest'||k==='start') return;
+    if(k==='fire'){ g.fillStyle=`rgba(255,210,63,${.18+.12*Math.sin(now*3+i)})`; g.beginPath(); g.arc(s.x,s.y,30,0,Math.PI*2); g.fill(); }
+    g.fillStyle='rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(s.x,s.y+5,25,16,0,0,Math.PI*2); g.fill();
+    g.fillStyle=stoneColor(k); g.beginPath(); g.ellipse(s.x,s.y,25,17,0,0,Math.PI*2); g.fill();
+    g.fillStyle='rgba(255,255,255,.25)'; g.beginPath(); g.ellipse(s.x-6,s.y-6,10,5,0,0,Math.PI*2); g.fill();
+    g.fillStyle='#16233a'; g.font='800 15px "Baloo 2",sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(i,s.x,s.y+2);
+    if(k==='fire'){ for(let j=0;j<3;j++){ const a=now*1.6+j*2.1+i; g.fillStyle='#fff6a8'; g.beginPath(); g.arc(s.x+Math.cos(a)*30,s.y-10+Math.sin(a*1.3)*12,2.4,0,Math.PI*2); g.fill(); } }
+    if(k==='dragon'){ const dx=s.x+18, dy=s.y-24+Math.sin(now*4+i)*3; g.fillStyle='rgba(220,245,255,.8)'; g.beginPath(); g.ellipse(dx-6,dy-4,8,3,-.5,0,Math.PI*2); g.ellipse(dx+6,dy-4,8,3,.5,0,Math.PI*2); g.fill(); g.fillStyle='#2a7bd6'; g.fillRect(dx-1.5,dy-8,3,16); }
+  });
+  // start log and nest
+  const s0=STONES[0]; g.fillStyle='#8a5a2f'; g.beginPath(); g.ellipse(s0.x,s0.y,36,20,0,0,Math.PI*2); g.fill(); g.fillStyle='#c9965e'; g.beginPath(); g.ellipse(s0.x+22,s0.y,10,16,0,0,Math.PI*2); g.fill();
+  g.fillStyle='#fff8e6'; g.font='400 14px "Luckiest Guy",sans-serif'; g.textAlign='center'; g.fillText('START',s0.x-6,s0.y+36);
+  const n=STONES[FINISH]; g.fillStyle='#6a8f3a'; g.beginPath(); g.ellipse(n.x,n.y+10,58,26,0,0,Math.PI*2); g.fill();
+  g.strokeStyle='#8a5a2f'; g.lineWidth=5; for(let i=0;i<9;i++){ g.beginPath(); g.ellipse(n.x,n.y,44-i%3*3,18,(i-4)*.12,Math.PI*.05,Math.PI*.95); g.stroke(); }
+  g.fillStyle='#a26a35'; g.beginPath(); g.ellipse(n.x,n.y-2,40,14,0,0,Math.PI*2); g.fill(); g.fillStyle='#5e3a1b'; g.beginPath(); g.ellipse(n.x,n.y-4,30,9,0,0,Math.PI*2); g.fill();
+  [[-14,'#fff3d6'],[0,'#e8f7ff'],[14,'#fff3d6']].forEach(([dx,c])=>{ g.fillStyle=c; g.beginPath(); g.ellipse(n.x+dx,n.y-10,7,10,0,0,Math.PI*2); g.fill(); g.fillStyle='rgba(122,208,90,.7)'; g.beginPath(); g.arc(n.x+dx-2,n.y-12,2,0,Math.PI*2); g.fill(); });
+  g.fillStyle='#ffd23f'; g.font='400 16px "Luckiest Guy",sans-serif'; g.fillText('NEST',n.x,n.y+34);
+  // dinos: everyone on the same stone stands side by side
+  if(G){ const order=G.players.map((p,i)=>i).sort((a,b)=>(a===G.cur)-(b===G.cur));
+    order.forEach(i=>{ const p=G.players[i]; const same=G.players.filter((q,j)=>q.pos===p.pos&&!(j===G.cur&&G.anim)); const idx=same.indexOf(p);
+      const off=(G.anim&&i===G.cur)||same.length<2?0:(idx-(same.length-1)/2)*16;
+      const bob=(i===G.cur&&G.phase==='ready')?Math.abs(Math.sin(now*4))*5:0;
+      if(i===G.cur){ g.fillStyle='rgba(255,210,63,.35)'; g.beginPath(); g.ellipse(p.disp.x+off,p.disp.y+2,22,9,0,0,Math.PI*2); g.fill(); }
+      drawDino(g,p.disp.x+off,p.disp.y-2-(p.disp.lift||0),.85,p.dino,1,bob); }); }
+  // confetti
+  if(G) G.fx.forEach(f=>{ g.fillStyle=f.c; g.globalAlpha=Math.min(1,f.life); g.fillRect(f.x-3,f.y-3,6,6); g.globalAlpha=1; });
+  drawPanel(now);
+  if(G&&G.banner&&G.phase!=='ready'){ g.font='400 24px "Luckiest Guy",sans-serif'; const w=g.measureText(G.banner).width+36; g.fillStyle='rgba(10,51,41,.88)'; rr(g,360-w/2,10,w,42,14); g.fill(); g.fillStyle='#ffd23f'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(G.banner,360,32); } }
+function rr(c,x,y,w,h,r){ c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); }
+function drawDie(c,x,y,s,v){ c.fillStyle='#fff8e6'; rr(c,x,y,s,s,s*.18); c.fill(); c.fillStyle='#16233a';
+  const P={1:[[.5,.5]],2:[[.25,.25],[.75,.75]],3:[[.25,.25],[.5,.5],[.75,.75]],4:[[.25,.25],[.75,.25],[.25,.75],[.75,.75]],5:[[.25,.25],[.75,.25],[.5,.5],[.25,.75],[.75,.75]],6:[[.25,.25],[.75,.25],[.25,.5],[.75,.5],[.25,.75],[.75,.75]]}[v]||[];
+  P.forEach(([a,b])=>{ c.beginPath(); c.arc(x+a*s,y+b*s,s*.09,0,Math.PI*2); c.fill(); }); }
+function drawPanel(now){ if(!G) return; const P=curP(); g.textAlign='center'; g.textBaseline='middle';
+  g.fillStyle='#7bd15a'; g.font='400 26px "Luckiest Guy",sans-serif'; g.fillText(`${P.name}'s turn`,842,34);
+  g.fillStyle='rgba(255,248,230,.7)'; g.font='700 14px "Baloo 2",sans-serif'; g.fillText(LEVELS[P.level].label+' level',842,58);
+  drawDino(g,842,140,1.6,P.dino,1,G.phase==='ready'?Math.abs(Math.sin(now*4))*6:0);
+  // dice
+  const n=(G.phase==='rolling'||G.phase==='ask')?G.dice.length:0;
+  if(n){ const s=n===3?54:64, gap=12, tw=n*s+(n-1)*gap; let x=842-tw/2; const shown=G.phase==='rolling'?G.shown:G.dice;
+    for(let i=0;i<n;i++){ const wob=G.phase==='rolling'?Math.sin(now*30+i)*4:0; drawDie(g,x,190+wob,s,shown[i]||1); x+=s+gap; } }
+  // standings
+  let y=G.phase==='rolling'||G.phase==='ask'?282:200; g.font='700 15px "Baloo 2",sans-serif';
+  G.players.forEach((p,i)=>{ if(y>390) return; g.fillStyle=i===G.cur?'rgba(255,210,63,.22)':'rgba(255,255,255,.06)'; rr(g,740,y-14,204,28,10); g.fill();
+    drawDino(g,760,y+10,.38,p.dino,1,0); g.fillStyle='#fff8e6'; g.textAlign='left'; g.fillText(p.name,784,y+1); g.textAlign='right'; g.fillText(p.pos>=FINISH?'Nest!':'Stone '+p.pos,934,y+1); g.textAlign='center'; y+=32; });
+  // roll button
+  const b=ROLLBTN, ready=G.phase==='ready', pulse=ready?1+Math.sin(now*5)*.03:1;
+  g.save(); g.translate(b.x+b.w/2,b.y+b.h/2); g.scale(pulse,pulse); g.fillStyle=ready?'#ffd23f':'rgba(255,248,230,.15)'; rr(g,-b.w/2,-b.h/2,b.w,b.h,22); g.fill();
+  g.fillStyle=ready?'#16233a':'rgba(255,248,230,.5)'; g.font='400 40px "Luckiest Guy",sans-serif'; g.fillText(ready?'ROLL!':(G.phase==='rolling'?'...':'HOP!'),0,4); g.restore(); }
+
+/* ---------- setup screen ---------- */
+function dinoThumb(kind){ const c=document.createElement('canvas'); c.width=120; c.height=80; const x=c.getContext('2d'); x.scale(2,2); drawDino(x,28,36,.62,kind,1,0); return c; }
+function renderSetup(){ const cnt=$('count'); cnt.querySelectorAll('button').forEach(b=>b.remove());
+  for(let n=1;n<=4;n++){ const b=document.createElement('button'); b.type='button'; b.className='pick'+(setup.n===n?' on':''); b.textContent=n; b.setAttribute('aria-label',n+' players'); b.onclick=()=>{ setup.n=n; persist(); renderSetup(); }; cnt.appendChild(b); }
+  const pl=$('plist'); pl.innerHTML=''; setup.players.slice(0,setup.n).forEach((p,i)=>{ const row=document.createElement('div'); row.className='prow';
+    const d=document.createElement('button'); d.type='button'; d.className='dino'; d.title=DINOS[p.dino].n; d.setAttribute('aria-label','Dinosaur: '+DINOS[p.dino].n); d.appendChild(dinoThumb(p.dino));
+    d.onclick=()=>{ const k=Object.keys(DINOS); p.dino=k[(k.indexOf(p.dino)+1)%k.length]; persist(); renderSetup(); };
+    const nm=document.createElement('button'); nm.type='button'; nm.className='nm pick on'; nm.textContent=p.name; nm.onclick=()=>{ const k=NAMES.indexOf(p.name); p.name=NAMES[(k+1)%NAMES.length]; persist(); renderSetup(); };
+    const lv=document.createElement('button'); lv.type='button'; lv.className='lv pick'; lv.innerHTML=`${LEVELS[p.level].label}<small>${LEVELS[p.level].sub}</small>`;
+    lv.onclick=()=>{ const k=Object.keys(LEVELS); p.level=k[(k.indexOf(p.level)+1)%k.length]; persist(); renderSetup(); };
+    row.append(d,nm,lv); pl.appendChild(row); }); }
+function renderBar(){ $('bSound').textContent='Sound: '+(soundOn?'on':'off'); $('bMusic').textContent='Music: '+(musicOn?'on':'off'); $('bVoice').textContent='Voice: '+(voiceOn?'on':'off');
+  $('status').textContent=G&&G.phase!=='over'?`${curP().name}'s turn`:''; }
+function showTitle(){ G=null; quiz=null; ['ask','over'].forEach(id=>$(id).hidden=true); $('title').hidden=false; try{ speechSynthesis.cancel(); }catch(e){} renderSetup(); renderBar(); }
+$('bStart').onclick=()=>{ persist(); newGame(); };
+$('bAgain').onclick=()=>newGame();
+$('bChange').onclick=()=>showTitle();
+$('bHome').onclick=()=>showTitle();
+$('bSound').onclick=()=>{ soundOn=!soundOn; renderBar(); persist(); };
+$('bMusic').onclick=()=>{ musicOn=!musicOn; wake(); renderBar(); persist(); };
+$('bVoice').onclick=()=>{ voiceOn=!voiceOn; if(!voiceOn){ try{ speechSynthesis.cancel(); }catch(e){} } renderBar(); persist(); };
+cv.addEventListener('pointerdown',e=>{ wake(); if(G&&G.phase==='ready') roll(); });
+document.addEventListener('keydown',e=>{ if(!G) return; if((e.key===' '||e.key==='Enter')&&G.phase==='ready'&&$('ask').hidden){ e.preventDefault(); roll(); }
+  else if(quiz&&/^[1-3]$/.test(e.key)) answer(+e.key-1); });
+
+let last=0;
+function loop(ts){ const dt=Math.min(.05,(ts-last)/1000||0); last=ts; if(A.auto) update(dt); draw(); requestAnimationFrame(loop); }
+document.fonts&&document.fonts.ready.then(()=>{ bgCache=null; });
+renderSetup(); renderBar(); requestAnimationFrame(loop);
+if('serviceWorker' in navigator&&location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+/* test hooks */
+window.__LP=Object.assign(A,{setup,newGame,roll,answer,update,draw,kindOf,STONES,BRIDGE,GATOR,FIRE,DRAGON,FINISH,drawDino,mathQuestion,oddEvenQuestion,bonusQuestion});
+Object.defineProperty(A,'G',{get:()=>G}); Object.defineProperty(A,'quiz',{get:()=>quiz});
+</script>
+</body>
+</html>
